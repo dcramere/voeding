@@ -118,7 +118,7 @@ function phaseOf(w,progId){
   const prog=progId&&PROGRAMS[progId];
   if(prog&&prog.custom){
     const f=(prog.fasen||[]).find(x=>w>=x.van&&w<=x.tot);
-    if(f) return {naam:esc(f.naam),rir:"",tekst:esc(f.tekst||"")};
+    if(f) return {naam:esc(f.naam),rir:"",tekst:esc(f.tekst||""),...(f.licht?{licht:true}:{})};
     return prog.deload&&w===prog.weken?DELOAD_PHASE:CUSTOM_PHASE;
   }
   return PHASES.find(p=>w>=p.van&&w<=p.tot)||PHASES[0];
@@ -152,10 +152,11 @@ const naarKg=v=>v==null?null:eenheid==="lb"?Math.round(v/LB*100)/100:v;  // a ty
 const eenheidHTML=()=>`<div class="unit-toggle" role="group" aria-label="${T("Gewichtseenheid")}">${["kg","lb"].map(u=>`<button type="button" data-tr-unit="${u}" aria-pressed="${eenheid===u}">${u}</button>`).join("")}</div>`;
 // progression step in the chosen unit: 2 kg dumbbells / 2.5 kg bars and machines, or 5 lb
 const kgStap=e=>/lichaamsgewicht|bodyweight|band/i.test(e.eq)?0:eenheid==="lb"?5:/dumbbell|kettlebell/i.test(e.eq)?2:2.5;
+// licht: true = ~10% lighter (after a heavy check-in), or the factor itself (0.8 in a planned light week)
 function doelKg(kg,e,hitAll,licht){
   const st=kgStap(e); if(kg==null||!(kg>0)||!st) return kg;
   const v=eenheid==="lb"?toon(kg):kg;
-  return naarKg(licht?Math.max(st,Math.round(v*0.9/st)*st):hitAll?v+st:v);
+  return naarKg(licht?Math.max(st,Math.round(v*(licht===true?0.9:licht)/st)*st):hitAll?v+st:v);
 }
 const weekOf=(start,progId)=>Math.min((PROGRAMS[progId]||PROGRAMS.ppl12).weken,Math.max(1,Math.floor(DC.daysSince(start)/7)+1));
 // coach-built program from the API → registry (its own exercises are added to the library)
@@ -184,7 +185,7 @@ function trainingMax(workouts,exId,except){
 }
 // weight for a % of the training max, rounded to the progression step in the chosen unit (kg in storage)
 function pctKg(tm,pct,e,licht){
-  const st=kgStap(e)||(eenheid==="lb"?5:2.5), v=(eenheid==="lb"?tm*LB:tm)*pct/100*(licht?0.9:1);
+  const st=kgStap(e)||(eenheid==="lb"?5:2.5), v=(eenheid==="lb"?tm*LB:tm)*pct/100*(licht===true?0.9:licht||1);
   return naarKg(Math.max(st,Math.round(v/st)*st));
 }
 function minutes(day,week,progId){
@@ -306,7 +307,7 @@ function bestSet(sets){let b=null;(sets||[]).forEach(s=>{if(s.ok&&s.kg>0&&s.reps
 const hitAllOf=(prev,targets)=>!!(prev&&prev.sets.length&&targets.every((t,i)=>prev.sets[i]&&prev.sets[i].reps>=t));
 function suggestion(prev,targets,licht){
   if(!prev||!prev.sets.length) return "";
-  if(licht) return T("Lichtere week: het doelgewicht staat ongeveer 10% lager.");
+  if(licht) return licht===true?T("Lichtere week: het doelgewicht staat ongeveer 10% lager."):T("Lichtere week: het doelgewicht staat ongeveer 20% lager.");
   return hitAllOf(prev,targets)?T("Alle herhalingen gehaald: het doelgewicht staat een stap hoger."):"";
 }
 function bijsturingHTML(b,coach){
@@ -385,7 +386,7 @@ function workoutHTML(P,workouts,wo,o){
     ${ro?"":`<details class="tips"><summary>${TIPS[day.type]?(day.type==="push"?T("Tips voor push-dagen"):day.type==="pull"?T("Tips voor pull-dagen"):T("Tips voor benen-dagen")):T("Tips voor deze training")}</summary><ul>${(TIPS[day.type]||TIPS.algemeen).map(t=>`<li>${t}</li>`).join("")}</ul></details>`}
     ${day.ex.map((x,i)=>{
       const e=EX[x.id], reps=repsOf(x,wo.week,P.id), logged=(wo.sets||{})[x.id]||[], g=golfOf(x,wo.week);
-      const licht=isLicht(wo.week,P.id), prev=lastPerformance(workouts,x.id,wo), hit=hitAllOf(prev,reps);
+      const licht=ph.licht?0.8:isLicht(wo.week,P.id), prev=lastPerformance(workouts,x.id,wo), hit=hitAllOf(prev,reps);
       const tm=g&&g.pct?trainingMax(workouts,x.id,wo):null;
       const sug=g&&g.pct?(tm?T("Trainingsmax {x} {u} (90% van uw beste geschatte max). De gewichten hieronder zijn een percentage daarvan.",{x:kgFmt(tm),u:eenheid})
         :T("Nog geen trainingsmax: kies een gewicht waarmee u de herhalingen netjes haalt. Daarna rekent de app de gewichten uit."))

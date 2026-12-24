@@ -1551,7 +1551,7 @@ function cleanProgramDef(b) {
   if (!naam) fail(400, "Geef het programma een naam.");
   const d = b.data || {};
   const weken = Number(d.weken);
-  if (!Number.isInteger(weken) || weken < 1 || weken > 16) fail(400, "Kies 1 tot 16 weken.");
+  if (!Number.isInteger(weken) || weken < 1 || weken > 24) fail(400, "Kies 1 tot 24 weken.");
   const oefeningen = {};
   for (const [k, e] of Object.entries(d.oefeningen || {})) {
     if (!/^c_[a-z0-9]{4,20}$/.test(k)) fail(400, "Ongeldige eigen oefening.");
@@ -1603,7 +1603,7 @@ function cleanProgramDef(b) {
     fasen = d.fasen.map((f) => {
       const van = Number(f && f.van), tot = Number(f && f.tot), fn = str(f && f.naam, 40, "Naam fase");
       if (!fn || !Number.isInteger(van) || !Number.isInteger(tot) || van < 1 || tot < van || tot > weken) fail(400, "Controleer de fases (weken 1 tot {n}).", undefined, { n: weken });
-      return { van, tot, naam: fn, tekst: str(f.tekst, 400, "Uitleg fase") };
+      return { van, tot, naam: fn, tekst: str(f.tekst, 400, "Uitleg fase"), ...(f.licht ? { licht: true } : {}) }; // licht: planned light weeks, target weights ~20% lower
     });
     if (!fasen.length) fasen = null;
   }

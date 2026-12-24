@@ -194,4 +194,9 @@ test("phased programs: days per week, totals, phase text, minutes for video work
   const wk4 = TR.overviewHTML({ id: "c902", start: "2026-01-05" }, [], 4);
   assert.doesNotMatch(wk4, /data-tr-day="d1"/); assert.match(wk4, /data-tr-day="d2"/); assert.match(wk4, /±90 min/);
   assert.match(TR.coachGridHTML({ id: "c902", start: "2026-01-05" }, []), /class="off"/);
+  // a planned light week suggests ~20% less, also when every rep was done the week before
+  TR.setEenheid("kg");
+  TR.registerProgram({ id: "c903", naam: "Light", weken: 2, oefeningen: {}, fasen: [{ van: 2, tot: 2, naam: "Light week", licht: true }], dagen: [{ key: "d1", naam: "A", ex: [{ id: "back_squat", reps: [5] }] }] });
+  const light = TR.workoutHTML({ id: "c903", start: "2026-01-05" }, [{ week: 1, dag: "d1", datum: "2026-01-05", sets: { back_squat: [{ kg: 100, reps: 5, ok: true }] } }], { week: 2, dag: "d1", sets: {} });
+  assert.match(light, /placeholder="80"/); assert.match(light, /20%/);
 });

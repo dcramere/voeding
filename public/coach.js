@@ -579,7 +579,7 @@ const toEditor=p=>({id:p.id||null,naam:p.naam,weken:p.weken,deload:!!p.deload,oe
   dagen:p.dagen.map(d=>({naam:d.naam,focus:d.focus||"",type:d.type||"other",...(d.weken?{weken:[...d.weken]}:{}),ex:d.ex.map(x=>({id:x.id,reps:[...x.reps],...(x.golf?{golf:JSON.parse(JSON.stringify(x.golf))}:{})}))}))});
 // weeks a day is on the schedule: [1,2,3,9] ↔ "1-3, 9"; empty = every week
 const wekenTxt=a=>!a?"":a.reduce((r,w)=>{const l=r[r.length-1];if(l&&w===l[1]+1)l[1]=w;else r.push([w,w]);return r},[]).map(([a,b])=>a===b?`${a}`:`${a}-${b}`).join(", ");
-const parseWeken=v=>{const o=[];String(v).split(",").forEach(p=>{const m=p.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);if(m)for(let w=+m[1];w<=+(m[2]||m[1])&&w<=16;w++)o.push(w)});return o.length?[...new Set(o)].sort((a,b)=>a-b):null};
+const parseWeken=v=>{const o=[];String(v).split(",").forEach(p=>{const m=p.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);if(m)for(let w=+m[1];w<=+(m[2]||m[1])&&w<=24;w++)o.push(w)});return o.length?[...new Set(o)].sort((a,b)=>a-b):null};
 // a wave (reps / % per week of the cycle) is shown read-only in the editor and kept when saving
 const golfTxt=g=>g.map((w,i)=>`${T("wk {n}",{n:i+1})}: ${w.reps.join("·")}${w.plus?"+":""}${w.pct?` @ ${w.pct.join("/")}%`:""}`).join(" · ");
 function exOptions(sel){
@@ -592,7 +592,7 @@ function exOptions(sel){
 function editorHTML(){
   return `<h1 style="margin-top:14px" id="t-prog">${ed.id?T("Programma bewerken"):T("Nieuw programma")}</h1>
     <div class="row3 pe-top"><label>${T("Naam")}<input data-ed="naam" value="${esc(ed.naam)}" maxlength="60"></label>
-      <label>${T("Aantal weken")}<input data-ed="weken" type="number" min="1" max="16" value="${ed.weken}"></label>
+      <label>${T("Aantal weken")}<input data-ed="weken" type="number" min="1" max="24" value="${ed.weken}"></label>
       <label class="consent" style="align-self:end"><input type="checkbox" data-ed="deload" ${ed.deload?"checked":""}><span>${T("Laatste week is een deload (±60% van de sets)")}</span></label></div>
     ${ed.dagen.map((d,di)=>`<section class="pe-day">
       <div class="pe-day-h"><b>${T("Dag {n}",{n:di+1})}</b>

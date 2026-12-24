@@ -1248,11 +1248,11 @@ test("programs: days limited to some weeks (phases, recovery weeks), named phase
   const ex = [{ id: "push_ups", reps: [15, 15] }];
   const body = (extra = {}) => ({ naam: "Phased", data: { weken: 4, deload: false, oefeningen: { c_videotest: { n: "Video", eq: "Lichaamsgewicht", m: ["abs"], unit: "min", cue: "x" } },
     dagen: [{ naam: "A", ex, weken: [1, 2, 3] }, { naam: "Rec", ex: [{ id: "c_videotest", reps: [60] }], weken: [4] }, { naam: "Every", ex, weken: [1, 2, 3, 4] }],
-    fasen: [{ van: 1, tot: 3, naam: "Phase 1", tekst: "Build" }, { van: 4, tot: 4, naam: "Recovery" }], ...extra } });
+    fasen: [{ van: 1, tot: 3, naam: "Phase 1", tekst: "Build" }, { van: 4, tot: 4, naam: "Recovery", licht: true }], ...extra } });
   const r = await coach("/api/coach/programmas", "POST", body());
   assert.equal(r.status, 201, JSON.stringify(r.data));
   assert.deepEqual(r.data.dagen.map((d) => d.weken || null), [[1, 2, 3], [4], null], "all weeks = no limit");
-  assert.equal(r.data.oefeningen.c_videotest.unit, "min"); assert.equal(r.data.fasen[1].naam, "Recovery");
+  assert.equal(r.data.oefeningen.c_videotest.unit, "min"); assert.equal(r.data.fasen[1].naam, "Recovery"); assert.equal(r.data.fasen[1].licht, true); assert.equal(r.data.fasen[0].licht, undefined);
   const list = (await coach("/api/coach/programmas")).data.find((p) => p.id === r.data.id);
   assert.equal(list.dagen, 2, "trainings per week = the busiest week");
   const bad = (d) => coach("/api/coach/programmas", "POST", body(d));

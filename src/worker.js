@@ -1562,7 +1562,8 @@ function cleanProgramDef(b) {
     if (!m.length) fail(400, 'Kies de spiergroep van "{x}".', undefined, { x: n });
     oefeningen[k] = { n, eq: EQUIP.includes(e.eq) ? e.eq : "Overig", m, s: (Array.isArray(e.s) ? e.s : []).filter((x) => MUSCLES.includes(x) && !m.includes(x)).slice(0, 3),
       rust: Math.min(300, Math.max(30, Math.round(Number(e.rust) || 90))), cue: str(e.cue, 300, "Uitleg") || "Voer de oefening gecontroleerd uit over de volledige bewegingsbaan.",
-      ...(["sec", "stappen", "min"].includes(e.unit) ? { unit: e.unit } : {}), ...(e.side ? { side: true } : {}) };
+      ...(["sec", "stappen", "min"].includes(e.unit) ? { unit: e.unit } : {}), ...(e.side ? { side: true } : {}),
+      ...(!e.unit && Number(e.lg) >= 0.1 && Number(e.lg) <= 1 ? { lg: Math.round(Number(e.lg) * 100) / 100 } : {}) }; // share of the body weight that is lifted
   }
   const dagenIn = Array.isArray(d.dagen) ? d.dagen : [];
   if (!dagenIn.length || dagenIn.length > 14) fail(400, "Een programma heeft 1 tot 14 trainingsdagen.");
@@ -2517,15 +2518,16 @@ async function evaluatieData(env, cl, van, tot) {
     const { results: ws } = await env.DB.prepare("SELECT datum, sets, afgerond FROM workouts WHERE client_id = ? AND programma = ? AND datum >= ? AND datum <= ? ORDER BY datum").bind(cl.id, pr.id, van, tot).all();
     const klaar = ws.filter((w) => w.afgerond), perWeek = (P && P.trainingsdagen && P.trainingsdagen.length) || (def ? Math.min(def.custom ? maxPerWeek(def.data) : def.dagen.length, 6) : 3);
     const naam = (id) => (def && def.custom && def.data.oefeningen[id] ? def.data.oefeningen[id].n : TR.EX[id] ? TR.EX[id].n : id);
-    const e1 = (s) => (s.ok && s.kg > 0 && s.reps > 0 ? s.kg * (1 + s.reps / 30) : 0), per = {};
+    const per = {};
     for (const w of klaar) for (const [id, sets] of Object.entries(JSON.parse(w.sets))) {
-      const b = sets.reduce((m, s) => (e1(s) > e1(m || {}) ? s : m), null); if (!b || !e1(b)) continue;
-      (per[id] = per[id] || []).push({ datum: w.datum, kg: b.kg, reps: b.reps, e1: e1(b) });
+      // pull-ups, dips, push-ups: the body weight on that day counts too
+      const b = TR.bestSet(sets, (def && def.custom && def.data.oefeningen[id]) || TR.EX[id], TR.gewichtOp(metingen, w.datum)); if (!b) continue;
+      (per[id] = per[id] || []).push({ datum: w.datum, kg: b.kg || 0, reps: b.reps, lg: b.lg, e1: TR.e1rm(b.tot, b.reps) });
     }
     // start = best of the first two sessions, end = best of the last two (a light first try or one off day doesn't skew it)
     const beste = (a) => a.reduce((m, x) => (x.e1 > m.e1 ? x : m));
     const kracht = Object.entries(per).filter(([, a]) => a.length >= 3).map(([id, a]) => { const v = beste(a.slice(0, 2)), t = beste(a.slice(-2));
-      return { naam: naam(id), van: { kg: v.kg, reps: v.reps }, tot: { kg: t.kg, reps: t.reps }, sessies: a.length, pct: Math.round((t.e1 / v.e1 - 1) * 100) }; })
+      return { naam: naam(id), van: { kg: v.kg, reps: v.reps, ...(v.lg ? { lg: true } : {}) }, tot: { kg: t.kg, reps: t.reps, ...(t.lg ? { lg: true } : {}) }, sessies: a.length, pct: Math.round((t.e1 / v.e1 - 1) * 100) }; })
       .sort((a, b) => b.pct - a.pct).slice(0, 6);
     training = { programma: def ? def.naam || "Push · Pull · Legs" : "", afgerond: klaar.length, verwacht: Math.max(1, Math.round(perWeek * dagen / 7)), kracht };
   }
@@ -2546,13 +2548,14 @@ async function evaluatieTekst(env, cl, d, soort) {
   const doel = { "-0.2": "lose fat", "-0.1": "lose weight gradually", "0": "maintain weight", "0.1": "build muscle" }[String(d.doel)] || "not set";
   const I = cl.intake ? JSON.parse(cl.intake) : {};
   const lb = cl.gewicht_eenheid === "lb", gw = (kg) => (lb ? Math.round(kg * 2.20462 * 2) / 2 : kg); // training weights in the client's unit
+  const gs = (s) => `${s.lg ? `body weight${s.kg > 0 ? `+${gw(s.kg)}` : ""}` : gw(s.kg)}×${s.reps}`;
   const feiten = [
     `Client: ${cl.naam.split(" ")[0]}. Goal: ${doel}.${I.doel ? ` In their words: "${String(I.doel).slice(0, 200)}"` : ""}`,
     `Period: ${d.van} to ${d.tot} (${d.dagen} days)${soort === "eind" ? ", this is the END of the coaching" : ""}.`,
     d.gewicht ? `Weight: ${d.gewicht.van} kg (${d.gewicht.vanDatum}) → ${d.gewicht.tot} kg (${d.gewicht.totDatum}), change ${d.gewicht.verschil} kg, ${d.gewicht.perWeek} kg per week (${d.gewicht.pctWeek}% of body weight per week), ${d.gewicht.metingen} weigh-ins. Compared with the goal pace: ${{ "op schema": "ON TRACK", sneller: "FASTER than planned", langzamer: "SLOWER than planned" }[d.gewicht.doel] || "no goal pace"}.` : "Weight: not enough weigh-ins in this period.",
     d.taille ? `Waist: ${d.taille.van} → ${d.taille.tot} cm.` : "", d.heup ? `Hips: ${d.heup.van} → ${d.heup.tot} cm.` : "",
     `Check-ins: ${d.checkins.aantal} of about ${d.checkins.verwacht}.${d.checkins.aantal ? ` Average scores 1-5: energy ${d.checkins.energie}, hunger ${d.checkins.honger} (high = very hungry), sleep ${d.checkins.slaap}, stress ${d.checkins.stress} (high = a lot of stress), following the plan ${d.checkins.naleving}.` : ""}${d.checkins.opmerkingen.length ? ` Their comments: ${d.checkins.opmerkingen.join(" | ")}` : ""}`,
-    d.training ? `Training ("${d.training.programma}"): ${d.training.afgerond} workouts completed of about ${d.training.verwacht} planned.${d.training.kracht.length ? ` Strength (best set at the start → at the end, ${lb ? "lb" : "kg"}×reps): ${d.training.kracht.map((k) => `${k.naam} ${gw(k.van.kg)}×${k.van.reps} → ${gw(k.tot.kg)}×${k.tot.reps} (${k.pct >= 0 ? "+" : ""}${k.pct}% estimated max)`).join("; ")}.${d.training.kracht.some((k) => k.pct > 100) ? " Very large percentages come from starting light while learning the exercise: mention them as learning the technique, not as raw strength." : ""}` : ""}` : "No training program.",
+    d.training ? `Training ("${d.training.programma}"): ${d.training.afgerond} workouts completed of about ${d.training.verwacht} planned.${d.training.kracht.length ? ` Strength (best set at the start → at the end, ${lb ? "lb" : "kg"}×reps): ${d.training.kracht.map((k) => `${k.naam} ${gs(k.van)} → ${gs(k.tot)} (${k.pct >= 0 ? "+" : ""}${k.pct}% estimated max)`).join("; ")}.${d.training.kracht.some((k) => k.pct > 100) ? " Very large percentages come from starting light while learning the exercise: mention them as learning the technique, not as raw strength." : ""}` : ""}` : "No training program.",
     `Food diary: ${d.dagboek.dagen} of ${d.dagboek.van} days logged${d.dagboek.kcal ? `, on those days on average ${d.dagboek.kcal} kcal (target ${d.dagboek.doelKcal}) and ${d.dagboek.eiwit} g protein (target ${d.dagboek.doelEiwit})` : ""}.`,
     d.bijsturingen.length ? `The app adjusted the calorie target ${d.bijsturingen.length}x: ${d.bijsturingen.map((b) => `${b.van} → ${b.naar} kcal`).join(", ")}.` : "",
     d.fotos ? `Progress photos taken on ${d.fotos.voor.datum} and ${d.fotos.na.datum} (shown next to the review; you cannot see them).` : "",

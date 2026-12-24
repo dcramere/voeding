@@ -301,7 +301,7 @@ document.addEventListener("click",async e=>{
       const ok=await saveWorkout(); tr.disabled=false;
       if(!ok) return;
       stopRest();
-      $("trWorkout").innerHTML=TR.summaryHTML(me.programma,me.workouts.filter(w=>!(w.week===wo.week&&w.dag===wo.dag)),wo);
+      $("trWorkout").innerHTML=TR.summaryHTML(me.programma,me.workouts.filter(w=>!(w.week===wo.week&&w.dag===wo.dag)),wo,me.metingen);
       window.scrollTo(0,0);
     }
     return;

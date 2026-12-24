@@ -297,7 +297,7 @@ function renderTraining(){
   $("pTrDetail").innerHTML=trSel?(w?`<div class="tr-detail">${TR.workoutHTML(P,c.workouts,w,{readonly:true})}</div>`
     :`<p class="empty">${T("{d} van week {w} is nog niet gelogd.",{d:TR.dayOf(P.id,trSel.dag).naam,w:trSel.week})}</p>`):"";
   $("pTrGrid").innerHTML=`<h2>${T("Alle weken")}</h2>${TR.coachGridHTML(P,c.workouts,trSel)}`;
-  $("pTrProgress").innerHTML=`<h2>${T("Krachtprogressie")}</h2>${TR.progressionHTML(P,c.workouts)}`;
+  $("pTrProgress").innerHTML=`<h2>${T("Krachtprogressie")}</h2>${TR.progressionHTML(P,c.workouts,c.metingen)}`;
   $("trStart").onchange=async e=>{
     try{cur=await call("/api/coach/clients/"+cur.id,"PUT",{programma:{id:P.id,start:e.target.value}});trWeek=null;renderClient()}catch(err){alert(err.message)}
   };
@@ -616,6 +616,7 @@ function editorHTML(){
           <label>${T("Secundair")} <small>${T("optioneel")}</small><select data-own-f="s"><option value="">–</option>${Object.entries(TR.MUSCLE_NL).map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></label>
           <label>${T("Herhalingen")}<input data-own-f="reps" value="10, 10, 10"></label></div>
         <div class="row3"><label>${T("Eenheid")}<select data-own-f="unit"><option value="">${T("Herhalingen")}</option><option value="sec">${T("Seconden")}</option><option value="stappen">${T("Stappen")}</option><option value="min">${T("Minuten")}</option></select></label>
+          <label>${T("Lichaamsgewicht telt mee")}<select data-own-f="lg"><option value="">${T("Nee")}</option><option value="1">${T("Volledig (pull-ups, dips)")}</option><option value="0.65">${T("65% (push-ups)")}</option></select></label>
           <label class="consent" style="align-self:end"><input type="checkbox" data-own-f="side"><span>${T("Per kant (links en rechts)")}</span></label></div>
         <label>${T("Uitleg voor de cliënt")} <small>${T("optioneel")}</small><textarea data-own-f="cue" style="min-height:60px" maxlength="300"></textarea></label>
         <div class="actions" style="margin-top:6px"><button class="btn small" type="button" data-act="own-add" data-d="${di}">${T("Toevoegen")}</button><button class="btn small ghost" type="button" data-act="own-close" data-d="${di}">${T("Annuleren")}</button></div>
@@ -654,7 +655,7 @@ $("progEditor").addEventListener("click",async e=>{
       if(!v("n")) return alert(T("Geef de oefening een naam."));
       const id="c_"+Math.random().toString(36).slice(2,10).replace(/[^a-z0-9]/g,"x").padEnd(8,"x");
       ed.oefeningen[id]={n:v("n"),eq:v("eq"),m:[v("m")],s:v("s")&&v("s")!==v("m")?[v("s")]:[],rust:+v("rust")||90,cue:v("cue"),
-        ...(v("unit")?{unit:v("unit")}:{}),...(box.querySelector('[data-own-f="side"]').checked?{side:true}:{})};
+        ...(v("unit")?{unit:v("unit")}:v("lg")?{lg:+v("lg")}:{}),...(box.querySelector('[data-own-f="side"]').checked?{side:true}:{})};
       TR.EX[id]={...ed.oefeningen[id],custom:true};
       days[d].ex.push({id,reps:parseReps(v("reps")).length?parseReps(v("reps")):[10,10,10]}); break;
     }

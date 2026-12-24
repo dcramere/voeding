@@ -4,7 +4,7 @@
 const DC=window.DC, esc=DC.esc, fmt=DC.fmt;
 
 // ---------- exercises ----------
-// m = primary muscles, s = secondary, rust = rest in seconds, side = reps per side, unit = what a "rep" is
+// m = primary muscles, s = secondary, rust = rest in seconds, side = reps per side, unit = what a "rep" is, lg = share of the body weight that is lifted (counted in the strength progression)
 const EX={
   // push
   incline_db_press:{n:"Incline Dumbbell Press",eq:"Dumbbell",m:["chest"],s:["fdelt","triceps"],rust:120,cue:"Bank op 30°, schouderbladen naar achteren en omlaag. Laat de dumbbells gecontroleerd zakken tot borsthoogte en druk ze in een lichte boog omhoog."},
@@ -57,11 +57,11 @@ const EX={
   smith_calf_raise:{n:"Smith Calf Raise",eq:"Smith",m:["calves"],s:[],rust:60,cue:"Voorvoeten op een verhoging. Volledige rek onderin en 1 tel pauze bovenin."},
   // common basics (also for home and bodyweight training; used by the intake and the tailored program)
   bb_bench_press:{n:"Barbell Bench Press",eq:"Barbell",m:["chest"],s:["fdelt","triceps"],rust:150,cue:"Schouderbladen samen en omlaag, voeten stevig op de grond. Laat de stang gecontroleerd zakken naar de onderborst en druk krachtig omhoog."},
-  push_ups:{n:"Push-ups",eq:"Lichaamsgewicht",m:["chest"],s:["fdelt","triceps"],rust:75,cue:"Handen iets breder dan de schouders, lichaam in één rechte lijn. Te zwaar? Doe ze met de knieën op de grond of met de handen op een bank."},
-  dips:{n:"Dips",eq:"Lichaamsgewicht",m:["triceps","chest"],s:["fdelt"],rust:90,cue:"Zak gecontroleerd tot de bovenarmen ongeveer horizontaal zijn en druk uzelf weer omhoog. Thuis kan het tussen twee stevige stoelen of op een bank."},
+  push_ups:{n:"Push-ups",eq:"Lichaamsgewicht",lg:0.65,m:["chest"],s:["fdelt","triceps"],rust:75,cue:"Handen iets breder dan de schouders, lichaam in één rechte lijn. Te zwaar? Doe ze met de knieën op de grond of met de handen op een bank."},
+  dips:{n:"Dips",eq:"Lichaamsgewicht",lg:1,m:["triceps","chest"],s:["fdelt"],rust:90,cue:"Zak gecontroleerd tot de bovenarmen ongeveer horizontaal zijn en druk uzelf weer omhoog. Thuis kan het tussen twee stevige stoelen of op een bank."},
   db_shoulder_press:{n:"Standing Dumbbell Shoulder Press",eq:"Dumbbell",m:["fdelt"],s:["sdelt","triceps"],rust:90,cue:"Buik en billen aangespannen. Druk de dumbbells vanaf schouderhoogte recht omhoog zonder de onderrug hol te trekken."},
   standing_db_lateral:{n:"Standing Dumbbell Lateral Raise",eq:"Dumbbell",m:["sdelt"],s:[],rust:60,cue:"Lichte buiging in de ellebogen. Hef de dumbbells zijwaarts tot schouderhoogte zonder mee te zwaaien."},
-  pull_ups:{n:"Pull-ups",eq:"Lichaamsgewicht",m:["lats"],s:["biceps","upperback"],rust:120,cue:"Begin met gestrekte armen en trek de borst richting de stang. Lukt het nog niet? Gebruik een elastiek of doe alleen het langzaam zakken."},
+  pull_ups:{n:"Pull-ups",eq:"Lichaamsgewicht",lg:1,m:["lats"],s:["biceps","upperback"],rust:120,cue:"Begin met gestrekte armen en trek de borst richting de stang. Lukt het nog niet? Gebruik een elastiek of doe alleen het langzaam zakken."},
   inverted_row:{n:"Inverted Row",eq:"Lichaamsgewicht",m:["upperback","lats"],s:["biceps","rdelt"],rust:90,cue:"Onder een stevige tafel of stang, lichaam recht. Trek de borst naar de rand en knijp de schouderbladen samen."},
   db_row:{n:"One Arm Dumbbell Row",eq:"Dumbbell",m:["lats","upperback"],s:["biceps","rdelt"],rust:90,side:true,cue:"Steun met hand en knie op een bank, rug plat. Trek de dumbbell naar de heup en laat hem gecontroleerd zakken."},
   db_curl:{n:"Dumbbell Curl",eq:"Dumbbell",m:["biceps"],s:["forearms"],rust:60,cue:"Ellebogen stil naast het lichaam. Draai de handpalmen tijdens het omhoog komen naar boven en laat langzaam zakken."},
@@ -303,7 +303,21 @@ function lastPerformance(workouts,exId,except){
     .sort((a,b)=>(a.datum||"")<(b.datum||"")?1:(a.datum||"")>(b.datum||"")?-1:b.week-a.week);
   return list[0]?{w:list[0],sets:list[0].sets[exId].filter(s=>s.ok)}:null;
 }
-function bestSet(sets){let b=null;(sets||[]).forEach(s=>{if(s.ok&&s.kg>0&&s.reps>0&&(!b||e1rm(s.kg,s.reps)>e1rm(b.kg,b.reps)))b=s});return b}
+// body weight on a date: the last weigh-in up to that day, else the first one after it; null without weigh-ins
+function gewichtOp(metingen,datum){
+  const a=(metingen||[]).filter(m=>m.gewicht>0).sort((x,y)=>x.datum<y.datum?-1:1);
+  return a.length?(a.filter(m=>!datum||m.datum<=datum).pop()||a[0]).gewicht:null;
+}
+// kg really moved in a set: the logged weight, plus the body weight share for pull-ups, dips, push-ups…
+const lastVan=(e,s,lgKg)=>(+s.kg||0)+(e&&e.lg&&lgKg>0?e.lg*lgKg:0);
+// best set by estimated 1RM; tot = kg moved, lg = body weight was counted
+function bestSet(sets,e,lgKg){
+  let b=null;
+  (sets||[]).forEach(s=>{const tot=lastVan(e,s,lgKg);if(s.ok&&tot>0&&s.reps>0&&(!b||e1rm(tot,s.reps)>e1rm(b.tot,b.reps)))b={...s,tot,lg:!!(e&&e.lg&&lgKg>0)}});
+  return b;
+}
+// "20×8", or "LG+5×8" / "LG×8" (body weight, with or without added weight)
+const setTxt=(s,u)=>(s.lg?T("LG")+(s.kg>0?"+"+kgFmt(s.kg)+(u||""):""):kgFmt(s.kg)+(u||""))+(u?" × ":"×")+s.reps;
 const hitAllOf=(prev,targets)=>!!(prev&&prev.sets.length&&targets.every((t,i)=>prev.sets[i]&&prev.sets[i].reps>=t));
 function suggestion(prev,targets,licht){
   if(!prev||!prev.sets.length) return "";
@@ -322,14 +336,14 @@ function stats(prog,workouts){
   return {klaar:done.length,totaal,sets,vol,laatste:done.map(w=>w.datum).sort().pop()||null};
 }
 // strength progression per exercise: first vs best logged top set (estimated 1RM)
-function progression(prog,workouts){
+function progression(prog,workouts,metingen){
   const rows={};
   (workouts||[]).filter(w=>w.sets).sort((a,b)=>a.week-b.week||((a.datum||"")<(b.datum||"")?-1:1)).forEach(w=>{
     Object.entries(w.sets).forEach(([id,sets])=>{
-      const b=bestSet(sets); if(!b||!EX[id]) return;
+      const b=bestSet(sets,EX[id],gewichtOp(metingen,w.datum)); if(!b||!EX[id]) return;
       const r=rows[id]=rows[id]||{id,eerste:null,beste:null,laatste:null};
       if(!r.eerste) r.eerste={...b,week:w.week};
-      if(!r.beste||e1rm(b.kg,b.reps)>e1rm(r.beste.kg,r.beste.reps)) r.beste={...b,week:w.week};
+      if(!r.beste||e1rm(b.tot,b.reps)>e1rm(r.beste.tot,r.beste.reps)) r.beste={...b,week:w.week};
       r.laatste={...b,week:w.week};
     });
   });
@@ -416,14 +430,15 @@ function workoutHTML(P,workouts,wo,o){
 }
 
 // summary after finishing: sets, volume and new records (best e1RM vs. all earlier sessions)
-function summaryHTML(P,workouts,wo){
+function summaryHTML(P,workouts,wo,metingen){
+  const lgNu=gewichtOp(metingen,wo.datum); // one body weight for all sessions: gaining weight alone is not a record
   let sets=0,vol=0; const prs=[];
   Object.entries(wo.sets||{}).forEach(([id,a])=>{
     a.forEach(s=>{if(s.ok){sets++;vol+=(+s.kg||0)*(+s.reps||0)}});
-    const b=bestSet(a); if(!b) return;
-    const earlier=(workouts||[]).filter(w=>!(w.week===wo.week&&w.dag===wo.dag)).map(w=>bestSet((w.sets||{})[id])).filter(Boolean);
-    const prevBest=earlier.reduce((m,s)=>Math.max(m,e1rm(s.kg,s.reps)),0);
-    if(earlier.length&&e1rm(b.kg,b.reps)>prevBest) prs.push(`${EX[id].n}: ${kgFmt(b.kg)} ${eenheid} × ${b.reps}`);
+    const b=bestSet(a,EX[id],lgNu); if(!b) return;
+    const earlier=(workouts||[]).filter(w=>!(w.week===wo.week&&w.dag===wo.dag)).map(w=>bestSet((w.sets||{})[id],EX[id],lgNu)).filter(Boolean);
+    const prevBest=earlier.reduce((m,s)=>Math.max(m,e1rm(s.tot,s.reps)),0);
+    if(earlier.length&&e1rm(b.tot,b.reps)>prevBest) prs.push(`${EX[id].n}: ${setTxt(b," "+eenheid)}`);
   });
   return `<div class="wo-summary"><p class="kicker">${T("Training afgerond")}</p><h2>${T("Sterk werk.")}</h2>
     <div class="stats"><div><small>${T("Sets")}</small><b>${sets}</b></div><div><small>${T("Volume")}</small><b>${fmt(Math.round(wNum(vol)))}<span class="unit">${eenheid}</span></b></div><div><small>${T("Records")}</small><b>${prs.length}</b></div><div><small>${T("Week")}</small><b>${wo.week}<span class="unit">/ ${(PROGRAMS[P.id]||PROGRAMS.ppl12).weken}</span></b></div></div>
@@ -442,16 +457,16 @@ function coachGridHTML(P,workouts,sel){
       return `<td>${c?`<button type="button" class="cellbtn${c.afgerond?" ok":""}${sel&&sel.week===w&&sel.dag===x.key?" sel":""}" data-tr-cell="${w}:${x.key}">${c.afgerond?"✓":T("{n} sets",{n})}<small>${c.datum?DC.dateNL(c.datum,{day:"numeric",month:"short"}):""}</small></button>`:(w<cur?'<span class="miss">–</span>':"")}</td>`}).join("")}</tr>`).join("")}
   </tbody></table></div>`;
 }
-function progressionHTML(P,workouts){
-  const rows=progression(P.id,workouts).filter(r=>r.laatste);
+function progressionHTML(P,workouts,metingen){
+  const rows=progression(P.id,workouts,metingen).filter(r=>r.laatste);
   if(!rows.length) return `<p class="empty">${T("Nog geen gelogde sets.")}</p>`;
   return `<div class="table-scroll"><table class="hist"><thead><tr><th>${T("Oefening")}</th><th>${T("Eerste")}</th><th>${T("Beste")}</th><th>${T("Laatste")}</th><th>${T("Geschatte 1RM")}</th></tr></thead><tbody>${rows.map(r=>{
-    const a=e1rm(r.eerste.kg,r.eerste.reps), b=e1rm(r.beste.kg,r.beste.reps), ch=a?Math.round((b/a-1)*100):0;
-    const f=s=>`${kgFmt(s.kg)}×${s.reps}<small> ${T("wk {n}",{n:s.week})}</small>`;
+    const a=e1rm(r.eerste.tot,r.eerste.reps), b=e1rm(r.beste.tot,r.beste.reps), ch=a?Math.round((b/a-1)*100):0;
+    const f=s=>`${setTxt(s)}<small> ${T("wk {n}",{n:s.week})}</small>`;
     return `<tr><td>${EX[r.id].n}</td><td>${f(r.eerste)}</td><td>${f(r.beste)}</td><td>${f(r.laatste)}</td><td>${fmt(Math.round(wNum(b)))} ${eenheid} <span class="${ch>0?"up":""}">${ch>0?"+":""}${ch}%</span></td></tr>`}).join("")}</tbody></table></div>
-    <p class="sub" style="font-size:13px;margin-top:8px">${T("Geschatte 1RM via de Epley-formule op de beste set per training.")}</p>`;
+    <p class="sub" style="font-size:13px;margin-top:8px">${T("Geschatte 1RM via de Epley-formule op de beste set per training.")}${rows.some(r=>r.laatste.lg)?" "+T("LG = lichaamsgewicht: de laatste weging tot en met de trainingsdag telt mee in de geschatte 1RM, volledig bij pull-ups en dips en voor 65% bij push-ups."):""}</p>`;
 }
 
-window.TR={dagenVan,repsOf,golfOf,trainingMax,pctKg,setEenheid,getEenheid,naarKg,toon,opMaat,oefenGroepen,splitFor,bijsturing,setBijsturing,doelKg,EX,PROGRAMS,TIPS,MUSCLE_NL,registerProgram,PHASES,phaseOf,setsFor,weekOf,dayOf,e1rm,bestSet,lastPerformance,stats,progression,bodyMap,
+window.TR={gewichtOp,lastVan,dagenVan,repsOf,golfOf,trainingMax,pctKg,setEenheid,getEenheid,naarKg,toon,opMaat,oefenGroepen,splitFor,bijsturing,setBijsturing,doelKg,EX,PROGRAMS,TIPS,MUSCLE_NL,registerProgram,PHASES,phaseOf,setsFor,weekOf,dayOf,e1rm,bestSet,lastPerformance,stats,progression,bodyMap,
   overviewHTML,workoutHTML,summaryHTML,coachGridHTML,progressionHTML};
 })();

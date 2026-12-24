@@ -183,6 +183,24 @@ test("waves: reps and % per week of the cycle, training max from the log, weight
   assert.match(html, /Trainingsmax 94,5 kg|Trainingsmax 94.5 kg|Trainingsmax 105 kg/);
 });
 
+test("strength progression counts the body weight of that day for pull-ups and dips", () => {
+  const e = { n: "Weighted Pull-ups", eq: "Overig", m: ["lats"], s: [], rust: 120, cue: "x", lg: 1 };
+  TR.registerProgram({ id: "c904", naam: "BW", weken: 4, oefeningen: { c_wtest: e }, dagen: [{ key: "d1", naam: "A", ex: [{ id: "c_wtest", reps: [8] }, { id: "pull_ups", reps: [6] }, { id: "back_squat", reps: [5] }] }] });
+  TR.setEenheid("kg");
+  const w = (week, datum, kg, r) => ({ week, dag: "d1", datum, sets: { c_wtest: [{ kg, reps: 6, ok: true }], pull_ups: [{ kg: null, reps: r, ok: true }], back_squat: [{ kg: null, reps: 5, ok: true }] } });
+  const log = [w(1, "2026-01-05", 5, 6), w(2, "2026-01-12", 10, 9)], met = [{ datum: "2026-01-10", gewicht: 85 }, { datum: "2026-01-01", gewicht: 80 }];
+  assert.equal(TR.gewichtOp(met, "2026-01-05"), 80); assert.equal(TR.gewichtOp(met, "2025-12-01"), 80); assert.equal(TR.gewichtOp([], "2026-01-05"), null);
+  const rows = TR.progression("c904", log, met), r = rows.find((x) => x.id === "c_wtest");
+  assert.equal(r.eerste.tot, 85); assert.equal(r.beste.tot, 95);
+  assert.ok(!rows.some((x) => x.id === "back_squat"), "no weight logged: still not counted");
+  const html = TR.progressionHTML({ id: "c904" }, log, met);
+  assert.match(html, /LG\+5×6/); assert.match(html, /LG×6/); assert.match(html, /\+12%/, "85 → 95 kg, not 5 → 10"); assert.doesNotMatch(html, /100%/);
+  assert.equal(TR.progression("c904", log).find((x) => x.id === "c_wtest").beste.tot, 10, "without weigh-ins: only the logged weight");
+  // gaining body weight alone is not a record; an extra rep is
+  assert.doesNotMatch(TR.summaryHTML({ id: "c904" }, [w(1, "2026-01-05", 5, 6)], w(2, "2026-01-12", 5, 6), met), /🏆/);
+  assert.match(TR.summaryHTML({ id: "c904" }, [w(1, "2026-01-05", 5, 6)], w(2, "2026-01-12", 5, 7), met), /🏆 Pull-ups: LG × 7/);
+});
+
 test("phased programs: days per week, totals, phase text, minutes for video workouts", () => {
   TR.registerProgram({ id: "c902", naam: "Phased", weken: 4, deload: false, oefeningen: { c_vid01: { n: "Yoga video", eq: "Lichaamsgewicht", m: ["abs"], s: [], rust: 60, unit: "min", cue: "x" } },
     fasen: [{ van: 1, tot: 3, naam: "Phase 1", tekst: "Build <b>" }, { van: 4, tot: 4, naam: "Recovery", tekst: "" }],

@@ -36,12 +36,12 @@ function fotosHTML(f,src){
     <figcaption>${T(l)} · ${d(f.voor.datum)} → ${d(f.na.datum)}</figcaption></figure>`).join("")}</div>`;
 }
 // training weights in the reader's unit (kg or lb, as chosen in the training screen)
-const set=x=>{const tr=window.TR, v=tr&&tr.toon?tr.toon(x.kg):x.kg;return `${DC.fmt(v,Number.isInteger(v)?0:1)}×${x.reps}`};
+const set=x=>{const tr=window.TR, v=tr&&tr.toon?tr.toon(x.kg):x.kg, k=DC.fmt(v,Number.isInteger(v)?0:1);return `${x.lg?T("LG")+(x.kg>0?"+"+k:""):k}×${x.reps}`};
 const unit=()=>window.TR&&window.TR.getEenheid?window.TR.getEenheid():"kg";
 function krachtHTML(t){
   if(!t||!t.kracht.length) return "";
   return `<h4>${T("Krachtprogressie")}</h4><table class="ev-kracht"><thead><tr><th>${T("Oefening")}</th><th>${T("Eerst")} <small>(${unit()})</small></th><th>${T("Laatst")} <small>(${unit()})</small></th><th class="n">±</th></tr></thead><tbody>
-    ${t.kracht.map(k=>`<tr><td>${esc(k.naam)}</td><td>${typeof k.van==="object"?set(k.van):esc(k.van)}</td><td>${typeof k.tot==="object"?set(k.tot):esc(k.tot)}</td><td class="n ${k.pct>0?"ok-t":""}">${k.pct>0?"+":""}${k.pct}%</td></tr>`).join("")}</tbody></table>`;
+    ${t.kracht.map(k=>`<tr><td>${esc(k.naam)}</td><td>${typeof k.van==="object"?set(k.van):esc(k.van)}</td><td>${typeof k.tot==="object"?set(k.tot):esc(k.tot)}</td><td class="n ${k.pct>0?"ok-t":""}">${k.pct>0?"+":""}${k.pct}%</td></tr>`).join("")}</tbody></table>${t.kracht.some(k=>k.van.lg)?`<p class="sub">${T("LG = lichaamsgewicht; het telt mee in de vooruitgang.")}</p>`:""}`;
 }
 const titel=e=>`${e.soort==="eind"?T("Eindevaluatie"):T("Maandevaluatie")} · ${d(e.van)} – ${d(e.tot)}`;
 function kaart(e,o,open){

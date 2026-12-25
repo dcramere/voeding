@@ -39,6 +39,7 @@ const FOODS = {
   amandelen:{n:"Amandelen",s:"amandelen",k:600,p:21,c:7,f:50,v:12,cat:"vet"},
   walnoten:{n:"Walnoten (of andere ongebrande, ongezouten noten)",s:"walnoten",k:680,p:15,c:3.5,f:66,v:6,unit:["handje","handjes",26],cat:"vet"},
   // not used by the automatic menu; available for coach-built meal plans and the diary
+  roomboter:{n:"Roomboter, ongezouten",s:"roomboter",k:717,p:0.9,c:0.1,f:81,v:0,tag:["zuivel"],cat:"vet"},
   eend:{n:"Eend zonder vel",s:"eend",k:201,p:23.5,c:0,f:11.2,v:0,tag:["vlees"],cat:"eiwit",b:"Verwijder het vel en bak of stoof de eend gaar met kruiden en weinig vet."},
   kidneybonen:{n:"Kidneybonen of bruine bonen, gekookt",s:"bonen",k:127,p:8.7,c:16.4,f:0.5,v:6.4,cat:"koolh",b:"Uit blik: laat de bonen uitlekken en spoel ze af. Gedroogd: een nacht weken en ongeveer een uur koken."},
   dhal:{n:"Dhal (spliterwten of linzen), gekookt",s:"dhal",k:116,p:9,c:12,f:0.4,v:8,cat:"koolh",b:"Kook de dhal met masala, knoflook en ui tot hij zacht is."},

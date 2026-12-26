@@ -1268,5 +1268,11 @@ test("programs: days limited to some weeks (phases, recovery weeks), named phase
   assert.equal((await put(1, "d1")).status, 200);
   assert.equal((await put(4, "d1")).status, 400, "A is not on the schedule in week 4");
   assert.equal((await put(4, "d2")).status, 200);
+  // long days (P90X: 24 moves + 12 ab moves): up to 40 exercises in a day, and all of them can be logged
+  const many = (n) => Array.from({ length: n }, () => ex[0]);
+  assert.equal((await bad({ dagen: [{ naam: "Long", ex: many(40) }] })).status, 201, "40 exercises");
+  assert.equal((await bad({ dagen: [{ naam: "Long", ex: many(41) }] })).status, 400, "41 exercises");
+  const log = (n) => u("/api/workouts", "PUT", { programma: r.data.id, week: 1, dag: "d1", datum: "2026-09-28", notitie: "", sets: Object.fromEntries(Array.from({ length: n }, (_, i) => [`c_move${i}`, [{ kg: null, reps: 25, ok: true }]])) });
+  assert.equal((await log(40)).status, 200, "log 40"); assert.equal((await log(41)).status, 400, "log 41");
   await coach(`/api/coach/clients/${inv.data.id}`, "DELETE");
 });

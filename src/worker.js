@@ -1586,7 +1586,7 @@ function cleanProgramDef(b) {
       });
       return { id, reps, golf };
     });
-    if (!ex.length || ex.length > 25) fail(400, "{x} heeft 1 tot 25 oefeningen nodig.", undefined, { x: dn });
+    if (!ex.length || ex.length > 40) fail(400, "{x} heeft 1 tot 40 oefeningen nodig.", undefined, { x: dn });
     // optional: the weeks this day is on the schedule (phases with different workouts, recovery weeks); none = every week
     let dw = null;
     if (day.weken != null) {
@@ -1616,7 +1616,7 @@ const kg2 = (v) => { num(v, 0, 1000, "Gewicht"); return Math.round(Number(v) * 1
 function cleanSets(sets) {
   if (!sets || typeof sets !== "object" || Array.isArray(sets)) fail(400, "Ongeldige sets.");
   const keys = Object.keys(sets);
-  if (keys.length > 25) fail(400, "Te veel oefeningen.");
+  if (keys.length > 40) fail(400, "Te veel oefeningen.");
   const out = {};
   for (const k of keys) {
     if (!/^[a-z0-9_]{1,40}$/.test(k) || !Array.isArray(sets[k]) || sets[k].length > 10) fail(400, "Ongeldige sets.");
